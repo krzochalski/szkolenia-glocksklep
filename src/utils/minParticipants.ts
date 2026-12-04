@@ -1,8 +1,9 @@
 /**
  * Minimum headcount to treat a course date as ready to run.
  *
- * Count rule: every signup in `participants[]` (same as capacity / getSlotsLeft).
- * Unpaid seats still count — do not filter on `paid` or `paysByCash`.
+ * Count rule: active signups in `participants[]` (exclude `status: 'cancelled'`),
+ * same as capacity / getSlotsLeft. Unpaid seats still count — do not filter on
+ * `paid` or `paysByCash`.
  *
  * Status priority: cancelled > needs_decision > at_risk > full > open.
  * Never auto-cancels; admin must cancel or confirm run despite min.
@@ -15,6 +16,7 @@ import {
 } from '@constants/courses';
 import type { Course, CourseClass, CourseKind } from '@/types/course';
 import { getCourseKind } from '@/utils/courseKind';
+import { activeParticipants } from '@/utils/participantStatus';
 
 /** Add calendar days to `YYYY-MM-DD` (UTC noon arithmetic — DST-safe). */
 const addCalendarDays = (ymd: string, days: number): string => {
@@ -39,10 +41,10 @@ export type CourseMinDefaults = Pick<
 	'kind' | 'minParticipants' | 'minDecisionDaysBefore' | 'slotsMax'
 >;
 
-/** Signed-up count for min / capacity (all participants). */
+/** Signed-up count for min / capacity (active participants only). */
 export const signedUpCount = (
 	date: Pick<CourseClass, 'participants'>
-): number => date.participants?.length ?? 0;
+): number => activeParticipants(date.participants).length;
 
 /** Course-level default min, falling back to kind defaults. */
 export const getCourseMinParticipants = (

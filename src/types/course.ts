@@ -58,6 +58,11 @@ export type ParticipantPriceHistoryEntry = {
 	value: number;
 };
 
+/** Enrollment lifecycle. Omitted / undefined = active signup. */
+export type ParticipantStatus = 'cancelled';
+
+export type ParticipantCancelledBy = 'participant' | 'admin';
+
 export interface Participant {
 	/* Unique ID of the participant from firebase users */
 	id: string;
@@ -67,6 +72,15 @@ export interface Participant {
 	email: string;
 	/* Phone number of the participant */
 	phoneNumber?: string;
+	/**
+	 * Soft-cancel via `/api/unenroll`. Cancelled rows stay for payment transfer;
+	 * they do not count toward capacity. Active when omitted.
+	 */
+	status?: ParticipantStatus;
+	/** ISO timestamp when status became `cancelled` (Functions). */
+	cancelledAt?: string;
+	/** Who performed the soft-cancel (Functions). */
+	cancelledBy?: ParticipantCancelledBy;
 	/* Whether the participant has paid for the class */
 	paid?: boolean;
 	/* Whether the participant declares cash payment for the class */

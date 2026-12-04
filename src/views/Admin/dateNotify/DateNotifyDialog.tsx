@@ -74,7 +74,7 @@ export const DateNotifyDialog = ({
 	onSubmit,
 	onTestSend,
 }: Props) => {
-	const participants = date.participants ?? [];
+	const participants = (date.participants ?? []).filter((p) => p.status !== 'cancelled');
 	const [subject, setSubject] = useState(DEFAULT_DATE_NOTIFY_SUBJECT);
 	const [bodyMarkdown, setBodyMarkdown] = useState(DEFAULT_DATE_NOTIFY_BODY_MARKDOWN);
 	const [recipientMode, setRecipientMode] = useState<DateNotifyRecipientMode>('confirmed');

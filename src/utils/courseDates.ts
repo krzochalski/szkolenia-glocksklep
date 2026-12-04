@@ -2,6 +2,7 @@ import { SCARCITY_SLOTS_THRESHOLD } from '@constants/courses';
 import dayjs from 'dayjs';
 
 import type { Course, CourseClass } from '@/types/course';
+import { activeParticipants } from '@/utils/participantStatus';
 
 export type CourseDateEntry = {
 	course: Course;
@@ -37,7 +38,7 @@ export const getFutureCourseDates = (courses: Course[]): CourseDateEntry[] => {
 
 export const getSlotsLeft = (
 	date: Pick<CourseClass, 'slotsMax' | 'participants'>
-): number => date.slotsMax - (date.participants?.length ?? 0);
+): number => date.slotsMax - activeParticipants(date.participants).length;
 
 /** True when seats remain but are scarce enough to urge booking. */
 export const isLowSlotsLeft = (slotsLeft: number): boolean =>

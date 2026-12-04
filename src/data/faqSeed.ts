@@ -75,13 +75,13 @@ export const FAQ_SEED_ITEMS: FaqSeedItem[] = [
 			'• co najmniej 3 dni przed datą Terminu — zwrot 100% wpłaconej kwoty;',
 			'• później niż 3 dni przed — brak zwrotu;',
 			'• gdy Organizator odwoła Termin (w tym z powodu braku minimum osób) — zwrot 100% albo, za Twoją zgodą, przeniesienie na inny Termin.',
-			'Wypis w aplikacji nie uruchamia zwrotu automatycznie — napisz w sprawie zwrotu, podając dane zapisu. Szczegóły: Regulamin.',
+			'Wypis w aplikacji nie uruchamia zwrotu automatycznie i nie zmienia statusu płatności — wpłata nie przepada; możemy przenieść ją na inny termin. Napisz na zamowienia@glocksklep.pl, podając dane zapisu. Szczegóły: Regulamin.',
 		].join('\n\n'),
 		order: 4,
 		category: 'rekrutacja',
 		links: [
 			{ href: '/regulamin', label: 'Regulamin' },
-			{ href: MAILTO, label: 'Napisz w sprawie zwrotu' },
+			{ href: MAILTO, label: 'Napisz w sprawie wpłaty / zwrotu' },
 		],
 	},
 	{

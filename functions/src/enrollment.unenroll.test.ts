@@ -139,7 +139,7 @@ describe('unenrollFromCourseTx deadline gate', () => {
 						id: 'd1',
 						date,
 						timeStart,
-						participants: [{ id: 'u1', name: 'Ada', email: 'a@example.com' }],
+						participants: [{ id: 'u1', name: 'Ada', email: 'a@example.com', paid: true }],
 					},
 				],
 			},
@@ -153,6 +153,17 @@ describe('unenrollFromCourseTx deadline gate', () => {
 			deadline
 		);
 		expect(update).toHaveBeenCalledTimes(1);
+		const payload = update.mock.calls[0][1] as {
+			dates: Array<{ participants: Array<Record<string, unknown>> }>;
+		};
+		const p = payload.dates[0].participants[0];
+		expect(p).toMatchObject({
+			id: 'u1',
+			paid: true,
+			status: 'cancelled',
+			cancelledBy: 'admin',
+		});
+		expect(typeof p.cancelledAt).toBe('string');
 	});
 
 	it('allows self-unenroll more than 96h before start', async () => {
@@ -181,5 +192,46 @@ describe('unenrollFromCourseTx deadline gate', () => {
 			now
 		);
 		expect(update).toHaveBeenCalledTimes(1);
+		const payload = update.mock.calls[0][1] as {
+			dates: Array<{ participants: Array<Record<string, unknown>> }>;
+		};
+		expect(payload.dates[0].participants[0]).toMatchObject({
+			id: 'u1',
+			status: 'cancelled',
+			cancelledBy: 'participant',
+		});
+	});
+
+	it('is idempotent when already cancelled', async () => {
+		const { db, update } = makeDb({
+			course: {
+				dates: [
+					{
+						id: 'd1',
+						date: '2099-06-15',
+						timeStart: '10:00',
+						participants: [
+							{
+								id: 'u1',
+								name: 'Ada',
+								email: 'a@example.com',
+								status: 'cancelled',
+								cancelledAt: '2025-01-01T00:00:00.000Z',
+								cancelledBy: 'participant',
+							},
+						],
+					},
+				],
+			},
+		});
+
+		await unenrollFromCourseTx(
+			db,
+			'u1',
+			{ courseId: 'c1', dateId: 'd1', participantId: 'u1' },
+			false,
+			new Date('2025-01-01T00:00:00.000Z')
+		);
+		expect(update).not.toHaveBeenCalled();
 	});
 });

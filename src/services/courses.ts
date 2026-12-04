@@ -437,27 +437,30 @@ export const adminEnrollParticipant = async (
 	const dates = (course.dates ?? []).map((d) => {
 		if (d.id !== dateId && d.date !== dateId) return d;
 		if (d.canceled) throw new Error('Ten termin został anulowany.');
-		const already = d.participants?.some((p) => p.id === participant.id);
-		if (already) return d;
+		const list = [...(d.participants ?? [])];
+		const active = list.filter((p) => p.status !== 'cancelled');
+		if (active.some((p) => p.id === participant.id)) return d;
 		const slotsMax = d.slotsMax ?? 0;
-		const count = d.participants?.length ?? 0;
-		if (count >= slotsMax) throw new Error('Brak wolnych miejsc.');
-		return {
-			...d,
-			participants: [
-				...(d.participants ?? []),
-				stripUndefined({
-					id: participant.id,
-					name: participant.name,
-					email: participant.email,
-					phoneNumber: participant.phoneNumber,
-					documentType: participant.documentType ?? 'receipt',
-					invoiceNip: participant.invoiceNip,
-					invoiceCompanyName: participant.invoiceCompanyName,
-					invoiceCompanyAddress: participant.invoiceCompanyAddress,
-				}),
-			],
-		};
+		if (active.length >= slotsMax) throw new Error('Brak wolnych miejsc.');
+		const next = stripUndefined({
+			id: participant.id,
+			name: participant.name,
+			email: participant.email,
+			phoneNumber: participant.phoneNumber,
+			documentType: participant.documentType ?? 'receipt',
+			invoiceNip: participant.invoiceNip,
+			invoiceCompanyName: participant.invoiceCompanyName,
+			invoiceCompanyAddress: participant.invoiceCompanyAddress,
+		});
+		const cancelledIdx = list.findIndex(
+			(p) => p.id === participant.id && p.status === 'cancelled'
+		);
+		if (cancelledIdx >= 0) {
+			list[cancelledIdx] = next as Participant;
+		} else {
+			list.push(next as Participant);
+		}
+		return { ...d, participants: list };
 	});
 	await updateDoc(doc(db, 'courses', courseId), { dates: stripUndefined(dates) });
 

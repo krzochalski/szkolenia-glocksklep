@@ -298,7 +298,12 @@ export const notifyWaitlistForTerm = async (
 	const courseName = course.name || 'Szkolenie';
 	const courseSlug = course.slug || '';
 	const slotsMax = typeof term.slotsMax === 'number' ? term.slotsMax : 0;
-	const taken = Array.isArray(term.participants) ? term.participants.length : 0;
+	const taken = Array.isArray(term.participants)
+		? term.participants.filter((p) => {
+				if (!p || typeof p !== 'object') return false;
+				return (p as { status?: string }).status !== 'cancelled';
+			}).length
+		: 0;
 	const freeSeats = Math.max(0, slotsMax - taken);
 	const placeName = term.place?.name?.trim() || 'do potwierdzenia';
 	const priceLabel = formatPriceLabel(course, term);

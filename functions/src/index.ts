@@ -480,6 +480,8 @@ app.post(['/api/unenroll', '/unenroll'], async (req, res) => {
 		const body = unenrollBodySchema.parse(req.body);
 		const admin = await isAdminUid(uid);
 		await unenrollFromCourseTx(getFirestore(), uid, body, admin);
+		// TODO(unenroll-admin-mail): no automatic admin alert on enroll/unenroll today —
+		// add a notice to zamowienia@ with name, date, paid/unpaid when mail helpers exist.
 		void requestCatalogRevalidation();
 		res.status(200).json({ ok: true });
 	} catch (err) {

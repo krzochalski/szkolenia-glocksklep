@@ -134,6 +134,24 @@ describe('resolveDateNotifyRecipients', () => {
 		expect(r.skippedInvalid).toBe(1);
 	});
 
+	it('confirmed mode skips cancelled enrollments', () => {
+		const r = resolveDateNotifyRecipients({
+			mode: 'confirmed',
+			participants: [
+				...participants,
+				{
+					id: 'u5',
+					name: 'Out',
+					email: 'out@example.com',
+					status: 'cancelled',
+				},
+			],
+			waitlistEntries: waitlist,
+		});
+		expect(r.recipients.map((x) => x.id)).toEqual(['u1', 'u2']);
+		expect(r.recipients.some((x) => x.id === 'u5')).toBe(false);
+	});
+
 	it('waitlist mode uses course waitlist', () => {
 		const r = resolveDateNotifyRecipients({
 			mode: 'waitlist',

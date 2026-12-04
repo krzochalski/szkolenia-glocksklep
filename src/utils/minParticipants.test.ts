@@ -194,6 +194,17 @@ describe('resolveSessionStatus', () => {
 	it('counts unpaid signups toward min', () => {
 		expect(signedUpCount({ participants: [participant('a'), { ...participant('b'), paid: false }] })).toBe(2);
 	});
+
+	it('excludes cancelled signups from min / capacity count', () => {
+		expect(
+			signedUpCount({
+				participants: [
+					participant('a'),
+					{ ...participant('b'), status: 'cancelled' },
+				],
+			})
+		).toBe(1);
+	});
 });
 
 describe('format helpers', () => {

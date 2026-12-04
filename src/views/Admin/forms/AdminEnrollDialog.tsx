@@ -67,10 +67,13 @@ export const AdminEnrollDialog = ({ open, onClose, onEnrolled }: Props) => {
 	const selectedDate = selectedCourse?.dates?.find((d) => d.id === selectedDateId) ?? null;
 	const alreadyEnrolled =
 		selectedDate && selectedUser
-			? selectedDate.participants.some((p) => p.id === selectedUser.uid)
+			? selectedDate.participants.some(
+					(p) => p.id === selectedUser.uid && p.status !== 'cancelled'
+				)
 			: false;
 	const slotsLeft = selectedDate
-		? selectedDate.slotsMax - (selectedDate.participants?.length ?? 0)
+		? selectedDate.slotsMax -
+			(selectedDate.participants?.filter((p) => p.status !== 'cancelled').length ?? 0)
 		: null;
 	const canSubmit =
 		Boolean(selectedCourseId) &&
@@ -152,7 +155,8 @@ export const AdminEnrollDialog = ({ open, onClose, onEnrolled }: Props) => {
 							{(selectedCourse?.dates ?? [])
 								.filter((d) => !futureOnly || !dayjs(d.date).isBefore(dayjs(), 'day'))
 								.map((d) => {
-									const taken = d.participants?.length ?? 0;
+									const taken =
+										d.participants?.filter((p) => p.status !== 'cancelled').length ?? 0;
 									const free = d.slotsMax - taken;
 									const canceled = Boolean(d.canceled);
 									return (

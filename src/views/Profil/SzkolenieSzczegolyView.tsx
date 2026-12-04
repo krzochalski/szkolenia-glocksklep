@@ -23,6 +23,7 @@ import NextLink from 'next/link';
 import { useState } from 'react';
 import { CourseDateMeta } from '@/components/CourseDateMeta';
 import { PaymentDocumentInfo } from '@/components/PaymentDocumentInfo';
+import { UnenrollPaymentTransferNote } from '@/components/UnenrollPaymentTransferNote';
 import { salesDocumentLabel } from '@/utils/salesDocument';
 import { CourseFacts } from '@/components/CourseFacts';
 import { ListItem } from '@/components/CourseLayout/ListItem';
@@ -32,8 +33,13 @@ import {
 	getUnenrollEligibility,
 	unenrollBlockedMessage,
 } from '@/utils/cancellationDeadline';
+import { isFutureDate } from '@/utils/courseDates';
 import { invalidateCourseQueries } from '@/utils/invalidateCourseQueries';
 import { mapParticipantDescription } from '@/utils/mapParticipantDescription';
+import {
+	isCancelledParticipant,
+	isParticipantPaid,
+} from '@/utils/participantStatus';
 import { fillPath } from '@/utils/paths';
 import { effectiveEnrollmentNetto } from '@/utils/pricing';
 
@@ -46,6 +52,8 @@ export const SzkolenieSzczegolyView = ({ slug, dateId }: Props) => {
 	const user = useAuthUser();
 	const queryClient = useQueryClient();
 	const [confirmOpen, setConfirmOpen] = useState(false);
+	const [unenrollSuccess, setUnenrollSuccess] = useState(false);
+	const [unenrollWasPaid, setUnenrollWasPaid] = useState(false);
 
 	const { data: course, isLoading } = useQuery({
 		queryKey: ['course', slug],
@@ -65,11 +73,14 @@ export const SzkolenieSzczegolyView = ({ slug, dateId }: Props) => {
 
 	const date = course?.dates?.find((d) => d.id === dateId);
 	const participant = date?.participants?.find((p) => p.id === user?.uid);
+	const cancelled = participant ? isCancelledParticipant(participant) : false;
+	const paid = isParticipantPaid(participant);
 	const panel = description ? mapParticipantDescription(description) : null;
 	const hasForWhomSection = Boolean(panel?.forWhom?.length || panel?.notExpect?.length);
 	const hasOutcomes = Boolean(panel?.outcomes?.length);
 	const hasBringSection = Boolean(panel?.bring?.length || panel?.dontBring?.length);
 	const attendanceMarked = Boolean(course && completions.some((c) => c.courseId === course.id));
+	const dateUpcoming = date != null && isFutureDate(date.date);
 	const unenrollEligibility =
 		date != null
 			? getUnenrollEligibility({
@@ -79,6 +90,8 @@ export const SzkolenieSzczegolyView = ({ slug, dateId }: Props) => {
 					attendanceMarked,
 				})
 			: { allowed: true as const };
+	const canUnenroll =
+		Boolean(participant) && !cancelled && dateUpcoming && unenrollEligibility.allowed;
 
 	const unenroll = useMutation({
 		mutationFn: async () => {
@@ -86,6 +99,8 @@ export const SzkolenieSzczegolyView = ({ slug, dateId }: Props) => {
 			await unenrollFromCourse(course.id, dateId, user.uid);
 		},
 		onSuccess: async () => {
+			setUnenrollWasPaid(paid);
+			setUnenrollSuccess(true);
 			setConfirmOpen(false);
 			await invalidateCourseQueries(queryClient);
 		},
@@ -369,7 +384,17 @@ export const SzkolenieSzczegolyView = ({ slug, dateId }: Props) => {
 					</Stack>
 
 					{participant ? (
-						unenrollEligibility.allowed ? (
+						cancelled ? (
+							<Stack spacing={1.5} sx={{ mt: 3, maxWidth: 520 }}>
+								<MotionAlert show={unenrollSuccess} severity='success'>
+									Wypisano Cię z tego terminu.
+								</MotionAlert>
+								<Typography sx={{ fontWeight: 600 }}>Wypisano</Typography>
+								{(unenrollSuccess ? unenrollWasPaid : paid) ? (
+									<UnenrollPaymentTransferNote />
+								) : null}
+							</Stack>
+						) : canUnenroll ? (
 							<>
 								<Button
 									sx={{ mt: 3 }}
@@ -392,13 +417,22 @@ export const SzkolenieSzczegolyView = ({ slug, dateId }: Props) => {
 									onCancel={() => setConfirmOpen(false)}
 									onConfirm={() => unenroll.mutate()}
 								>
-									{`Czy na pewno chcesz wypisać się z „${course.name}” (${date.date})?`}
+									<Stack spacing={1.5}>
+										<Typography>
+											{`Czy na pewno chcesz wypisać się z „${course.name}” (${date.date})?`}
+										</Typography>
+										{paid ? <UnenrollPaymentTransferNote /> : null}
+									</Stack>
 								</ConfirmDialog>
 							</>
 						) : (
 							<Stack spacing={1} sx={{ mt: 3, maxWidth: 480 }}>
 								<Typography color='text.secondary'>
-									{unenrollBlockedMessage(unenrollEligibility.reason)}
+									{!dateUpcoming
+										? 'Wypis jest dostępny tylko dla nadchodzących terminów.'
+										: !unenrollEligibility.allowed
+											? unenrollBlockedMessage(unenrollEligibility.reason)
+											: 'Wypis jest niedostępny dla tego terminu.'}
 								</Typography>
 								<Link component={NextLink} href={Paths.regulamin}>
 									Regulamin — rezygnacja i zwroty

@@ -94,13 +94,13 @@ describe('CourseDateMeta', () => {
 	it('shows public min soft copy when below min', () => {
 		wrap(
 			<CourseDateMeta
-				date='2026-12-01'
+				date='2099-12-01'
 				timeStart='10:00'
 				place={place}
 				showSlots
 				courseMin={{ kind: 'course', minParticipants: 4 }}
 				slotsSource={{
-					date: '2026-12-01',
+					date: '2099-12-01',
 					slotsMax: 6,
 					minParticipants: 4,
 					participants: [{ id: 'u1', name: 'Ada', email: 'a@b.c' }],

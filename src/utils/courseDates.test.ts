@@ -4,6 +4,7 @@ import {
 	formatSlotsMeta,
 	formatWaitingListDemand,
 	getFutureCourseDates,
+	getSlotsLeft,
 	isCourseInactive,
 	isFutureDate,
 	isLowSlotsLeft,
@@ -41,6 +42,22 @@ const stubDate = (overrides: Partial<CourseClass> = {}): CourseClass => ({
 	instructor: { id: 'i', name: 'A', slug: 'a', bio: '' },
 	place: { id: 'p', name: 'P', slug: 'p', googleMapsLink: '' },
 	...overrides,
+});
+
+describe('getSlotsLeft', () => {
+	it('ignores cancelled participants when counting seats', () => {
+		expect(
+			getSlotsLeft(
+				stubDate({
+					slotsMax: 4,
+					participants: [
+						{ id: 'u1', name: 'A', email: 'a@b.c' },
+						{ id: 'u2', name: 'B', email: 'b@b.c', status: 'cancelled' },
+					],
+				})
+			)
+		).toBe(3);
+	});
 });
 
 describe('isLowSlotsLeft / formatSlotsMeta', () => {

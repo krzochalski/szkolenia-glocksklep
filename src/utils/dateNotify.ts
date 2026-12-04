@@ -14,6 +14,7 @@ import {
 	resolveDateMinParticipants,
 	signedUpCount,
 } from '@/utils/minParticipants';
+import { isActiveParticipant } from '@/utils/participantStatus';
 import { fillPath } from '@/utils/paths';
 import { bruttoFromNetto, effectiveEnrollmentNetto, formatMoney } from '@/utils/pricing';
 
@@ -209,7 +210,7 @@ export const resolveDateNotifyRecipients = (input: {
 	let raw: DateNotifyResolvedRecipient[] = [];
 
 	if (mode === 'confirmed') {
-		raw = participants.map((p) => ({
+		raw = participants.filter(isActiveParticipant).map((p) => ({
 			id: p.id,
 			email: p.email,
 			name: p.name,

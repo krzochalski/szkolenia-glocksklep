@@ -48,24 +48,30 @@ export const unenrollBodySchema = z.object({
 	participantId: z.string().min(1),
 });
 
+type CourseParticipant = {
+	id: string;
+	name: string;
+	email: string;
+	phoneNumber?: string;
+	paid?: boolean;
+	paysByCash?: boolean;
+	status?: 'cancelled';
+	cancelledAt?: string;
+	cancelledBy?: 'participant' | 'admin';
+	documentType?: string;
+	invoiceNip?: string;
+	invoiceCompanyName?: string;
+	invoiceCompanyAddress?: string;
+	[key: string]: unknown;
+};
+
 type CourseDate = {
 	id?: string;
 	date?: string;
 	timeStart?: string;
 	canceled?: boolean;
 	slotsMax?: number;
-	participants?: Array<{
-		id: string;
-		name: string;
-		email: string;
-		phoneNumber?: string;
-		paid?: boolean;
-		paysByCash?: boolean;
-		documentType?: string;
-		invoiceNip?: string;
-		invoiceCompanyName?: string;
-		invoiceCompanyAddress?: string;
-	}>;
+	participants?: CourseParticipant[];
 };
 
 type CourseDoc = {
@@ -80,6 +86,8 @@ export const PREREQUISITE_ENROLL_ERROR =
 
 const matchDate = (d: CourseDate, dateId: string): boolean =>
 	d.id === dateId || d.date === dateId;
+
+const isActiveParticipant = (p: CourseParticipant): boolean => p.status !== 'cancelled';
 
 const getPrerequisiteIds = (course: CourseDoc): string[] => {
 	if (course.kind !== 'practice') return [];
@@ -143,14 +151,23 @@ export const enrollInCourseTx = async (
 		const target = dates[idx];
 		if (target.canceled) throw new Error('Ten termin został anulowany.');
 		const participants = [...(target.participants ?? [])];
-		if (participants.some((p) => p.id === uid)) {
+		const active = participants.filter(isActiveParticipant);
+		if (active.some((p) => p.id === uid)) {
 			throw new Error('Już jesteś zapisany na ten termin.');
 		}
 		const slotsMax = target.slotsMax ?? 0;
-		if (participants.length >= slotsMax) {
+		if (active.length >= slotsMax) {
 			throw new Error('Brak wolnych miejsc.');
 		}
-		participants.push(buildParticipantRecord(input.participant));
+		const record = buildParticipantRecord(input.participant);
+		const cancelledIdx = participants.findIndex(
+			(p) => p.id === uid && p.status === 'cancelled'
+		);
+		if (cancelledIdx >= 0) {
+			participants[cancelledIdx] = record;
+		} else {
+			participants.push(record);
+		}
 		dates[idx] = { ...target, participants };
 		tx.update(ref, { dates });
 	});
@@ -194,6 +211,16 @@ export const unenrollFromCourseTx = async (
 		const idx = dates.findIndex((d) => matchDate(d, input.dateId));
 		if (idx < 0) throw new Error('Termin nie istnieje.');
 		const target = dates[idx];
+		const participants = [...(target.participants ?? [])];
+		const pIdx = participants.findIndex((p) => p.id === input.participantId);
+		if (pIdx < 0) {
+			throw new Error('Nie jesteś zapisany na ten termin.');
+		}
+		const existing = participants[pIdx];
+		// Idempotent: already cancelled — do not rewrite cancelledAt / capacity.
+		if (existing.status === 'cancelled') {
+			return;
+		}
 
 		if (!asAdmin) {
 			const completionRef = db
@@ -213,10 +240,13 @@ export const unenrollFromCourseTx = async (
 			}
 		}
 
-		dates[idx] = {
-			...target,
-			participants: (target.participants ?? []).filter((p) => p.id !== input.participantId),
+		participants[pIdx] = {
+			...existing,
+			status: 'cancelled',
+			cancelledAt: now.toISOString(),
+			cancelledBy: asAdmin ? 'admin' : 'participant',
 		};
+		dates[idx] = { ...target, participants };
 		tx.update(ref, { dates });
 	});
 };

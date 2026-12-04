@@ -76,6 +76,10 @@ import {
 	receiptEmailStatusLabel,
 	resolveParagonPanelChip,
 } from '@/utils/paragonAdmin';
+import {
+	isCancelledParticipant,
+	isParticipantPaid,
+} from '@/utils/participantStatus';
 import { effectiveEnrollmentNetto } from '@/utils/pricing';
 import { isParticipantPaymentOverdue } from '@/utils/proformaDue';
 import { prepareExternalTab } from '@/utils/externalTab';
@@ -607,11 +611,14 @@ const DetailInner = ({ courseId, dateId }: Props) => {
 					<DateMessagesLog courseId={courseId} dateId={dateId} />
 
 					<Typography variant='h6'>
-						Uczestnicy ({participants.length}/{date.slotsMax} ·{' '}
+						Uczestnicy ({signedUpCount(date)}/{date.slotsMax} ·{' '}
 						{formatMinParticipantsMeta(
 							signedUpCount(date),
 							resolveDateMinParticipants(course, date)
 						)}
+						{participants.some(isCancelledParticipant)
+							? ` · wypisani: ${participants.filter(isCancelledParticipant).length}`
+							: ''}
 						)
 					</Typography>
 					{proformaMsg ? (
@@ -623,15 +630,25 @@ const DetailInner = ({ courseId, dateId }: Props) => {
 						</Alert>
 					) : null}
 					<Stagger sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-						{participants.map((p) => {
+						{[...participants]
+							.sort((a, b) => {
+								const ac = isCancelledParticipant(a) ? 1 : 0;
+								const bc = isCancelledParticipant(b) ? 1 : 0;
+								return ac - bc;
+							})
+							.map((p) => {
+							const cancelled = isCancelledParticipant(p);
 							const isCompleted = completedByUid.get(p.id) ?? false;
-							const overdue = isParticipantPaymentOverdue(p.paid, date.date);
+							const overdue =
+								!cancelled && isParticipantPaymentOverdue(p.paid, date.date);
 							// Soft washes — MUI error.light / success.light drown orange outlined buttons.
-							const rowBg = p.paid
-								? 'rgba(46, 125, 50, 0.12)'
-								: overdue
-									? brand.dangerTint
-									: undefined;
+							const rowBg = cancelled
+								? 'surface.muted'
+								: p.paid
+									? 'rgba(46, 125, 50, 0.12)'
+									: overdue
+										? brand.dangerTint
+										: undefined;
 							const payable = effectiveEnrollmentNetto(course, date, p);
 							const hasCustom = p.customPrice != null;
 							const paragonChip =
@@ -659,13 +676,50 @@ const DetailInner = ({ courseId, dateId }: Props) => {
 										]}
 									>
 										<Box sx={{ flex: 1 }}>
-											<Typography sx={{ fontWeight: 600 }}>{p.name}</Typography>
+											<Stack
+												direction='row'
+												spacing={1}
+												sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+											>
+												<Typography sx={{ fontWeight: 600 }}>{p.name}</Typography>
+												{cancelled ? (
+													<Chip
+														size='small'
+														label='Wypisany'
+														color='default'
+														variant='outlined'
+													/>
+												) : null}
+												<Chip
+													size='small'
+													label={
+														isParticipantPaid(p)
+															? 'Opłacone'
+															: p.paysByCash
+																? 'Gotówka'
+																: 'Nieopłacone'
+													}
+													color={isParticipantPaid(p) ? 'success' : 'default'}
+													variant={isParticipantPaid(p) ? 'filled' : 'outlined'}
+												/>
+											</Stack>
 											<Typography variant='body2' color='text.secondary'>
 												{p.email} {p.phoneNumber ? `· ${p.phoneNumber}` : ''}
 												{p.documentType
 													? ` · Dokument: ${salesDocumentLabel(p.documentType)}${p.invoiceNip ? ` (NIP ${p.invoiceNip})` : ''}`
 													: ''}
 											</Typography>
+											{cancelled && p.cancelledAt ? (
+												<Typography variant='caption' color='text.secondary'>
+													Wypisano:{' '}
+													{p.cancelledAt.slice(0, 10)}
+													{p.cancelledBy === 'admin'
+														? ' (admin)'
+														: p.cancelledBy === 'participant'
+															? ' (uczestnik)'
+															: ''}
+												</Typography>
+											) : null}
 											<Box sx={{ mt: 0.75, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
 												<Price amount={payable} basis='netto' size='inline' />
 												{hasCustom ? (
@@ -894,15 +948,17 @@ const DetailInner = ({ courseId, dateId }: Props) => {
 											}
 											label='Ukończone'
 										/>
-										<Button
-											size='small'
-											color='error'
-											variant='outlined'
-											disabled={removeParticipant.isPending}
-											onClick={() => setRemoveTarget(p)}
-										>
-											Wypisz
-										</Button>
+										{cancelled ? null : (
+											<Button
+												size='small'
+												color='error'
+												variant='outlined'
+												disabled={removeParticipant.isPending}
+												onClick={() => setRemoveTarget(p)}
+											>
+												Wypisz
+											</Button>
+										)}
 									</Stack>
 								</StaggerItem>
 							);
